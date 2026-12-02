@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: blob:; font-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <title>MD Editor</title>
+  </head>
+  <body>
+    <div class="app">
+      <header class="toolbar" role="toolbar" aria-label="編集ツール">
+        <div class="file-actions">
+          <button id="new" data-tooltip="新規Markdown（Ctrl+N）" aria-label="新規Markdown"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h8l5 5v13H5z"/><path d="M13 2v5h5M8 13h7M11.5 9.5v7"/></svg></button>
+          <button id="new-text" data-tooltip="新規テキスト（.txt）" aria-label="新規テキスト"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h8l5 5v13H5z"/><path d="M13 2v5h5M8 11h7M11.5 11v6"/></svg></button>
+          <button id="open" data-tooltip="開く（Ctrl+O）" aria-label="開く"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7V4h7l2 3h10v3M2 7h8l2 2h10l-4 11H3z"/></svg></button>
+          <button id="save" data-tooltip="保存（Ctrl+S）" aria-label="保存"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h15l3 3v15H3z"/><path d="M7 3v6h10V3M7 21v-8h10v8M14 4v3"/></svg></button>
+          <button id="save-as" data-tooltip="名前を付けて保存（Ctrl+Shift+S）" aria-label="名前を付けて保存"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h15l3 3v5M3 3v18h8M7 3v6h10V3M7 17v-4h4"/><path d="m13 19 6-6 3 3-6 6-4 1zM18 14l3 3"/></svg></button>
+          <span class="toolbar-separator" aria-hidden="true"></span>
+          <button id="undo" data-tooltip="元に戻す（Ctrl+Z）" aria-label="元に戻す"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4-6 6 6 6M3 10h11a7 7 0 0 1 7 7v3"/></svg></button>
+          <button id="redo" data-tooltip="やり直す（Ctrl+Y）" aria-label="やり直す"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 4 6 6-6 6M21 10H10a7 7 0 0 0-7 7v3"/></svg></button>
+          <span class="toolbar-separator" aria-hidden="true"></span>
+          <button id="japanese-input" aria-pressed="true" data-tooltip="全角入力補助 ON" aria-label="全角入力補助 ON"><span class="japanese-icon" aria-hidden="true">あ</span></button>
+          <button id="vim-toggle" aria-pressed="false" data-tooltip="Vim風のキー操作 OFF" aria-label="Vim風のキー操作 OFF"><svg class="vim-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="vim-diamond" d="M12 1.8 22.2 12 12 22.2 1.8 12z"/><path class="vim-v" d="M6.6 7.4h4.3v1.5h-.9l2 5.2 2-5.2h-.9V7.4h4.3v1.5h-.8l-3.6 8.6h-2L7.4 8.9h-.8z"/></svg></button>
+          <span class="toolbar-separator" aria-hidden="true"></span>
+          <span class="wrap-group" role="group" aria-label="折り返し">
+            <button id="wrap-window" aria-pressed="true" data-tooltip="ウィンドウ幅で折り返す" aria-label="ウィンドウ幅で折り返す"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3v18M3 6h14M3 12h11a3 3 0 0 1 0 6h-3m2-2-2 2 2 2M3 18h4"/></svg></button>
+            <button id="wrap-columns" aria-pressed="false" data-tooltip="指定文字数で折り返す" aria-label="指定文字数で折り返す"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h10M3 12h10M3 18h7M17 3v3M17 10v4M17 18v3"/></svg></button>
+            <button id="wrap-none" aria-pressed="false" data-tooltip="折り返さない" aria-label="折り返さない"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12M3 12h18m-3-3 3 3-3 3M3 17h9"/></svg></button>
+          </span>
+          <span class="toolbar-separator" aria-hidden="true"></span>
+          <button id="search" data-tooltip="検索（Ctrl+F）" aria-label="検索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg></button>
+          <button id="replace" data-tooltip="置換（Ctrl+H）" aria-label="置換"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h9M3 9h6M3 15h7M3 19h9M14 6h7m-3-3 3 3-3 3M21 18h-7m3-3-3 3 3 3"/></svg></button>
+          <button id="settings" data-tooltip="設定（保存・表示・操作）" aria-label="設定"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 2-1 3-3 1-3-1-2 4 2 2v3l-2 2 2 4 3-1 3 1 1 3h4l1-3 3-1 3 1 2-4-2-2v-3l2-2-2-4-3 1-3-1-1-3z"/><circle cx="12" cy="12.5" r="3.5"/></svg></button>
+        </div>
+        <div class="mode-switch" role="group" aria-label="表示モード">
+          <button id="rich-mode" aria-pressed="true" data-tooltip="整形表示（見た目どおりに編集）" aria-label="整形表示"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="mode-label" aria-hidden="true">整形</span></button>
+          <button id="source-mode" aria-pressed="false" data-tooltip="ソース表示（Markdownの記号をそのまま編集）" aria-label="ソース表示"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-6 6 6 6M16 6l6 6-6 6M14 3l-4 18"/></svg><span class="mode-label" aria-hidden="true">ソース</span></button>
+        </div>
+      </header>
+      <nav id="tabs" class="tabs" role="tablist" aria-label="開いているファイル"><button id="new-tab" class="tab-add" aria-label="新しいMarkdownタブを開く" data-tooltip="新しいタブ（Ctrl+N）" disabled>＋</button></nav>
+      <div id="notice" role="status" hidden></div>
+      <div class="editor-area">
+      <div class="editor-main">
+      <main id="workspace" class="workspace">
+        <div id="editors"></div>
+      </main>
+      <section id="search-panel" class="find-bar" aria-label="検索" hidden>
+        <div class="find-row">
+          <input id="search-query" type="text" aria-label="検索する文字" placeholder="検索する文字" maxlength="512" spellcheck="false">
+          <button id="search-previous" class="find-icon" data-tooltip="前を検索（Shift+F3）" aria-label="前へ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+          <button id="search-next" class="find-icon" data-tooltip="次を検索（F3）" aria-label="次へ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <button id="search-close" class="find-icon" data-tooltip="閉じる（Esc）" aria-label="検索を閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        </div>
+        <div class="find-row find-options">
+          <label class="chip"><input id="search-regex" type="checkbox">正規表現</label><label class="chip"><input id="search-case" type="checkbox">大文字・小文字を区別</label><label class="chip"><input id="search-word" type="checkbox">単語全体</label>
+          <select id="search-scope" aria-label="検索範囲"><option value="current">現在の文書</option><option value="all">開いている全タブ</option><option value="folder">フォルダ内（grep）</option></select>
+        </div>
+        <div id="search-folder-options" class="find-row find-options" hidden><button id="search-folder">フォルダを選ぶ…</button><span id="search-folder-name"></span><label>対象 <input id="search-pattern" value="*.md;*.markdown;*.txt" aria-label="検索対象のファイル名"></label><label class="chip"><input id="search-recursive" type="checkbox" checked>サブフォルダも検索</label></div>
+        <div class="find-row find-actions">
+          <button id="search-run" class="find-primary">検索</button><button id="search-stop">停止</button><span id="search-count" class="find-status" role="status">0 件</span><button id="search-replace" data-tooltip="置換（Ctrl+H）">置換…</button>
+        </div>
+        <div id="search-results" class="find-results" aria-label="検索結果"></div>
+      </section>
+      <section id="replace-panel" class="find-bar" aria-label="置換" hidden>
+        <div class="find-row find-head">
+          <strong>置換</strong><select id="replace-mode" aria-label="置換方法"><option value="text">文字・正規表現</option><option value="sed">sed風の置換式</option></select>
+          <button id="replace-close" class="find-icon" data-tooltip="閉じる（Esc）" aria-label="置換を閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        </div>
+        <div id="replace-text-controls" class="find-fields">
+          <input id="replace-query" aria-label="置換で検索する文字" placeholder="検索する文字" maxlength="512" spellcheck="false">
+          <input id="replace-value" aria-label="置換後の文字" placeholder="置換後の文字" maxlength="65536" spellcheck="false">
+          <div class="find-row find-options"><label class="chip"><input id="replace-regex" type="checkbox">正規表現</label><label class="chip"><input id="replace-case" type="checkbox">大文字・小文字を区別</label></div>
+        </div>
+        <div id="replace-sed-controls" class="find-fields" hidden>
+          <input id="replace-expression" aria-label="sed風の置換式" placeholder="s/猫/犬/g" maxlength="2048" spellcheck="false">
+          <div class="find-row find-options"><label class="chip"><input id="replace-extended" type="checkbox">拡張正規表現（sed -E 相当）</label></div>
+        </div>
+        <div class="find-row find-options">
+          <select id="replace-scope" aria-label="置換範囲"><option value="current">現在の文書</option><option value="all">開いている全タブ</option></select>
+          <select id="replace-direction" aria-label="確認する順番"><option value="forward">上から順に確認</option><option value="backward">下から順に確認</option></select>
+        </div>
+        <div class="find-row find-actions">
+          <button id="replace-preview" class="find-primary">候補を確認</button><button id="replace-stop">停止</button><span class="find-spacer"></span><button id="replace-one" disabled>選択箇所を置換</button><button id="replace-all" disabled>すべて置換</button>
+        </div>
+        <p id="replace-count" class="find-status" role="status">「候補を確認」で変更前と変更後を確認できます。</p>
+        <details id="replace-help"><summary>使い方と置換式の例</summary>
+          <p>文字・正規表現モードは、整形表示では見えている文章を、ソース表示ではMarkdown記法を含む文字を対象にします。sed風モードはソースを対象にします。候補には前後の文章を表示し、一致箇所を黄色で示します。↵は改行、⇥はタブ、…は省略です。候補をクリックして本文の位置を確認し、選択箇所または全件を置換します。</p>
+          <p>整形表示では太字などを保って置換し、挿入する文字は先頭の文字の書式を引き継ぎます。段落や表のセルをまたぐ置換はソース表示で実行してください。一括置換は文書ごとにCtrl+Zで戻せます。保存・自動保存は通常の設定に従います。フォルダ内ファイルの一括置換には対応していません。</p>
+          <p><code>s/猫/犬/g</code> 各行の「猫」をすべて「犬」に。末尾のgを省くと各行の最初だけ。<code>2,5s/猫/犬/g</code> は2～5行、<code>2,$s/猫/犬/g</code> は2行目～末尾が対象です。</p>
+          <p><code>s/\(猫\)/【\1】/g</code> グループを再利用。<code>s/猫/【&amp;】/g</code> 一致した文字を再利用。<code>\n</code> は改行、<code>\t</code> はタブ、<code>\&amp;</code> は文字の&amp;。<code>s#古い/パス#新しい/パス#g</code> のように区切りも変更できます。</p>
+          <p>通常の正規表現では <code>$1</code>～<code>$99</code> がグループ、<code>$&amp;</code> が一致全体、<code>$$</code> が文字の$です。正規表現OFFでは置換文字をそのまま挿入します。</p>
+          <p>sed風はsコマンドの一部に対応しています。g・iフラグ、行番号・$・%を使えます。正規表現はJavaScriptベースで、通常はBRE風の <code>\(…\)</code>、拡張ONでは <code>(…)</code> を使います。sedのスクリプト全体やPOSIX文字クラスには対応していません。</p>
+        </details>
+        <div id="replace-results" class="find-results" aria-label="置換候補"></div>
+      </section>
+      </div>
+      <aside id="markdown-guide" role="region" aria-labelledby="guide-title" hidden>
+        <div class="guide-header"><div><h2 id="guide-title">Markdownの書き方</h2><p>記法を忘れたときに、ここで確認。</p></div><button id="guide-close" aria-label="書き方を閉じる">×</button></div>
+        <p class="guide-japanese">「全角入力補助 ON」なら、日本語入力のまま <code>＃　見出し</code>、<code>＊＊太字＊＊</code>、<code>－　箇条書き</code> と書けます。全角スペース2つ＋Enterで段落内改行できます。</p>
+        <div id="guide-content"></div>
+      </aside>
+      </div>
+      <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+        <form id="settings-form">
+          <h2 id="settings-title">設定</h2>
+          <div class="settings-body">
+            <nav class="settings-nav" aria-label="設定の分類">
+              <button type="button" data-section="settings-section-save" aria-current="true">保存</button>
+              <button type="button" data-section="settings-section-view">表示</button>
+              <button type="button" data-section="settings-section-input">操作</button>
+            </nav>
+            <div id="settings-pane" class="settings-pane">
+              <section id="settings-section-save" class="settings-section" aria-labelledby="settings-heading-save">
+                <h3 id="settings-heading-save">保存</h3>
+                <div class="setting-group">
+                  <h4>自動保存</h4>
+                  <label class="setting-check"><input id="setting-autosave" type="checkbox">自動保存を有効にする</label>
+                  <div class="setting-inline">
+                    <label>保存間隔 <input id="setting-minutes" type="number" min="0" max="1440" step="0.5"> 分ごと</label>
+                    <label>または <input id="setting-bytes" type="number" min="0" max="10485760" step="1"> バイト変更したとき</label>
+                  </div>
+                  <p>どちらかの条件に達すると保存します。0にした条件は使いません。保存先が決まったファイルが対象で、入力やIME変換が落ち着いてから保存します。</p>
+                </div>
+                <div class="setting-group">
+                  <h4>バックアップ</h4>
+                  <label class="setting-check"><input id="setting-backup" type="checkbox">上書き前の内容を「ファイル名.bak」に1世代残す</label>
+                </div>
+              </section>
+              <section id="settings-section-view" class="settings-section" aria-labelledby="settings-heading-view">
+                <h3 id="settings-heading-view">表示</h3>
+                <div class="setting-group">
+                  <h4>折り返し</h4>
+                  <div class="setting-inline">
+                    <label>方法 <select id="setting-wrap"><option value="window">ウィンドウ幅に合わせる</option><option value="columns">指定文字数で折り返す</option><option value="none">折り返さない</option></select></label>
+                    <label>文字数 <input id="setting-columns" type="number" min="10" max="500" step="1"> 字</label>
+                  </div>
+                  <p>文字数は全角換算の目安で、「指定文字数で折り返す」のときに使います。</p>
+                </div>
+                <div class="setting-group">
+                  <h4>本文の幅</h4>
+                  <label>整形表示 <select id="setting-body-width"><option value="reading">読みやすい幅で中央に置く</option><option value="full">ウィンドウいっぱいに広げる</option></select></label>
+                  <p>「ウィンドウ幅に合わせる」で折り返すときに働きます。ソース表示とテキストは常にウィンドウ幅を使います。</p>
+                </div>
+              </section>
+              <section id="settings-section-input" class="settings-section" aria-labelledby="settings-heading-input">
+                <h3 id="settings-heading-input">操作</h3>
+                <div class="setting-group">
+                  <h4>入力モード</h4>
+                  <label class="setting-check"><input id="setting-vim" type="checkbox">Vim風のキー操作を使う（ソース表示・txt）</label>
+                  <p>i で入力、Esc で通常モード。h・j・k・l、dd、u、v などが使えます。:w で保存、:q で閉じる（未保存なら閉じない）、:q! で破棄して閉じる、:wq で保存して閉じる。整形表示では通常の操作になります。</p>
+                </div>
+                <div class="setting-group">
+                  <h4>最後のタブを閉じたとき</h4>
+                  <label>動作 <select id="setting-last-tab"><option value="new">空のMarkdownタブを開く</option><option value="exit">アプリを終了する</option></select></label>
+                  <p>タブの×、Ctrl+W、:q、:q!、:wq に共通です。未保存の変更があるときの確認はそのまま働きます。</p>
+                </div>
+              </section>
+            </div>
+          </div>
+          <div class="dialog-actions"><p id="settings-error" role="alert"></p><button id="settings-cancel" type="button">キャンセル</button><button id="settings-save" type="submit">設定を保存</button></div>
+        </form>
+      </dialog>
+      <footer><div class="status-file"><span id="dirty-dot" class="dot"></span><strong id="filename">無題.md</strong><span id="file-location"></span><span id="state">準備中…</span></div><div><span id="autosave-state">自動保存 OFF</span><span id="count">0 文字</span><span id="encoding">UTF-8 · LF</span><span id="mode-label">Markdown</span><button id="guide-toggle" class="status-button" aria-controls="markdown-guide" aria-expanded="false" data-tooltip="Markdownの書き方（F1）"><span aria-hidden="true">？</span> 書き方</button></div></footer>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

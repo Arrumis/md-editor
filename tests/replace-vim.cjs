@@ -1,0 +1,188 @@
+const { _electron: electron } = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+
+(async () => {
+  await fs.mkdir('test-results', { recursive: true });
+  const directory = await fs.mkdtemp(path.resolve('test-results', 'replace-'));
+  const markdown = path.join(directory, '置換の確認.md');
+  const textFile = path.join(directory, '別タブ.txt');
+  const richFile = path.join(directory, '整形置換.md');
+  const original = '# メモ\n\n猫 猫\n猫\n';
+  const originalBytes = Buffer.from('\uFEFF' + original.replace(/\n/g, '\r\n'));
+  await fs.writeFile(markdown, originalBytes); await fs.writeFile(textFile, '猫\n');
+  await fs.writeFile(richFile, '# 猫見出し\n\n**猫**と*猫*、猫。\n\n| 項目 | 値 |\n| --- | --- |\n| 猫 | 猫 |\n\n```txt\n猫\n```\n');
+  const environment = { ...process.env }; delete environment.ELECTRON_RUN_AS_NODE;
+  const application = await electron.launch({ ...(process.argv[2] ? { executablePath: path.resolve(process.argv[2]), args: [] } : { args: ['.'] }), env: environment, timeout: 30000 });
+  let originalSettings;
+  try {
+    const page = await application.firstWindow(); const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.waitForFunction(() => document.body.dataset.ready === 'true');
+    originalSettings = (await page.evaluate(() => window.desktop.readSettings())).value;
+    // The test uses a stable OFF baseline and restores the user's settings below.
+    await page.locator('#settings').click();
+    await page.locator('#setting-autosave').uncheck(); await page.locator('#setting-vim').uncheck();
+    await page.locator('#settings-save').click(); await page.locator('#settings-dialog').waitFor({ state: 'hidden' });
+    await application.evaluate(({ dialog }, paths) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: paths });
+      dialog.showMessageBox = async () => ({ response: 1 });
+    }, [markdown, textFile, richFile]);
+    const idle = () => page.locator('#open:enabled').waitFor();
+    const menu = (label) => application.evaluate(({ Menu }, label) => {
+      for (const top of Menu.getApplicationMenu().items) { const item = top.submenu?.items.find((item) => item.label === label); if (item) { item.click(); return; } }
+      throw new Error(label);
+    }, label);
+    const text = () => page.locator('#source-editor .cm-line').allTextContents().then((lines) => lines.join('\n'));
+    const expectText = async (expected) => { await page.waitForFunction((expected) => [...document.querySelectorAll('#source-editor .cm-line')].map((line) => line.textContent).join('\n') === expected, expected); };
+    const preview = async (count) => {
+      await page.locator('#replace-preview').click();
+      await page.waitForFunction((count) => document.querySelector('#replace-count').textContent.startsWith(`${count} 件の候補`), count);
+    };
+    const undo = async () => { await menu('元に戻す'); await idle(); };
+    const redo = async () => { await menu('やり直す'); await idle(); };
+    await page.locator('#open').click(); await idle();
+    await page.locator('.toolbar #replace').click(); await idle();
+    assert.equal(await page.locator('.toolbar #replace').getAttribute('data-tooltip'), '置換（Ctrl+H）');
+    assert.equal(await page.locator('#rich-editor').isVisible(), true);
+    await page.locator('#replace-query').fill('猫'); await page.locator('#replace-value').fill('犬'); await preview(7);
+    assert.match(await page.locator('.replace-context').nth(1).textContent(), /猫と猫、猫。/);
+    assert.equal(await page.locator('.replace-context mark').nth(1).textContent(), '猫');
+    await page.screenshot({ path: 'test-results/replace-graphical.png' });
+    await page.locator('.replace-result').nth(1).click(); await idle();
+    assert.equal(await page.evaluate(() => window.getSelection().toString()), '猫');
+    await page.locator('#replace-one').click();
+    await page.waitForFunction(() => document.querySelector('#rich-editor strong').textContent === '犬');
+    await undo();
+    await page.waitForFunction(() => document.querySelector('#rich-editor strong').textContent === '猫');
+    await preview(7); await page.locator('#replace-all').click();
+    await page.waitForFunction(() => document.querySelector('#rich-editor h1').textContent === '犬見出し');
+    assert.equal(await page.locator('#rich-editor strong').innerText(), '犬');
+    assert.equal(await page.locator('#rich-editor em').innerText(), '犬');
+    assert.deepEqual(await page.locator('#rich-editor td p').allTextContents(), ['犬', '犬']);
+    assert.match(await page.locator('#rich-editor .cm-content').innerText(), /犬/);
+    assert.equal(await page.locator('#rich-editor').isVisible(), true);
+    await undo();
+    await page.waitForFunction(() => document.querySelector('#rich-editor h1').textContent === '猫見出し');
+    assert.equal(await page.locator('#rich-editor strong').innerText(), '猫');
+    await redo();
+    await page.waitForFunction(() => document.querySelector('#rich-editor h1').textContent === '犬見出し');
+    await page.locator('#replace-query').fill('犬見出し\\n犬'); await page.locator('#replace-regex').check();
+    await page.locator('#replace-preview').click();
+    await page.waitForFunction(() => document.querySelector('#replace-count').textContent.includes('段落や表'));
+    assert.equal(await page.locator('#replace-all').isDisabled(), true);
+    await page.locator('#replace-regex').uncheck();
+    await page.locator('#replace-close').click();
+    await page.locator('#tabs .tab.active .tab-close').click(); await idle();
+    console.log('PASS: graphical text replacement preserves heading/bold/italic/table/code, rich single/all undo/redo, cross-block guard');
+
+    await page.locator('#tabs').getByTitle(markdown, { exact: true }).click(); await idle();
+    assert.equal(await page.locator('#rich-editor').isVisible(), true);
+    await menu('置換…'); await idle();
+    await page.locator('#source-mode').click(); await idle();
+    assert.equal(await page.locator('#source-editor').isVisible(), true);
+    await expectText(original);
+    await page.locator('#replace-query').fill('猫'); await page.locator('#replace-value').fill('長い犬');
+    await page.locator('#replace-direction').selectOption('backward'); await preview(3);
+    assert.match(await page.locator('.replace-result').first().textContent(), /4行・ソース/);
+    await page.locator('.replace-result').first().click(); await idle();
+    assert.equal(await page.evaluate(() => window.getSelection().toString()), '猫');
+    await page.locator('#replace-one').click();
+    await expectText('# メモ\n\n猫 猫\n長い犬\n');
+    await undo(); await expectText(original);
+    await preview(3); await page.locator('#replace-all').click();
+    await expectText(original.replaceAll('猫', '長い犬'));
+    await undo(); await expectText(original); await redo(); await expectText(original.replaceAll('猫', '長い犬'));
+    await undo(); await expectText(original);
+    console.log('PASS: native replace menu, Markdown source, bottom-up selection, single/all replacement, atomic undo/redo');
+
+    await page.locator('#replace-mode').selectOption('sed');
+    await page.locator('#replace-expression').fill('3s/\\(猫\\)/【\\1】/g'); await preview(2);
+    await page.screenshot({ path: 'test-results/replace-preview.png' });
+    await page.locator('#replace-all').click(); await expectText('# メモ\n\n【猫】 【猫】\n猫\n');
+    await undo(); await expectText(original);
+    await page.locator('#replace-expression').fill('s/猫/＃　全角/g'); await preview(3);
+    await page.locator('#replace-all').click();
+    await expectText(original.replaceAll('猫', '＃　全角'));
+    await page.waitForTimeout(100); assert.equal(await text(), original.replaceAll('猫', '＃　全角'));
+    await undo(); await expectText(original);
+    await page.locator('#replace-expression').fill('s/猫/犬/g'); await page.locator('#replace-scope').selectOption('all');
+    await preview(4); await page.locator('#replace-all').click(); await expectText(original.replaceAll('猫', '犬'));
+    await page.locator('#tabs').getByTitle(textFile, { exact: true }).click(); await idle(); await expectText('犬\n');
+    await undo(); await expectText('猫\n');
+    await page.locator('#tabs').getByTitle(markdown, { exact: true }).click(); await idle();
+    await page.locator('#save').click(); await idle();
+    assert.equal(await fs.readFile(markdown, 'utf8'), '\uFEFF' + original.replaceAll('猫', '犬').replace(/\n/g, '\r\n'));
+    assert.deepEqual(await fs.readFile(markdown + '.bak'), originalBytes);
+    console.log('PASS: sed BRE, line ranges, exact full-width replacement, all-tab edits, BOM/CRLF save and previous-generation backup');
+
+    await page.locator('#replace-scope').selectOption('current'); await page.locator('#replace-expression').fill('s/犬/鳥/g');
+    await preview(3);
+    await page.locator('#source-editor .cm-content').fill('手で変更しました');
+    await page.locator('#replace-all:disabled').waitFor();
+    await page.locator('#replace-expression').fill('s/[/犬/g'); await page.locator('#replace-preview').click();
+    await page.waitForFunction(() => document.querySelector('#replace-count').textContent.includes('正規表現'));
+    await expectText('手で変更しました');
+    await page.locator('#source-editor .cm-content').fill('a'.repeat(1000) + '!');
+    await page.locator('#replace-expression').fill('s/(a+)+$/x/g'); await page.locator('#replace-extended').check();
+    await page.locator('#replace-preview').click();
+    await page.waitForFunction(() => document.querySelector('#replace-count').textContent.includes('時間がかか'), null, { timeout: 8000 });
+    await expectText('a'.repeat(1000) + '!');
+    await page.locator('#replace-expression').fill('s/a/b/g'); await preview(1000);
+    await page.locator('#replace-stop').click(); assert.equal(await page.locator('#replace-all').isDisabled(), true);
+    await page.locator('#replace-close').click();
+    console.log('PASS: stale preview invalidation, invalid regex, regex timeout, recovery and cancellation preserve content');
+
+    await page.locator('#source-editor .cm-content').fill('first\nsecond\nthird\n');
+    await page.locator('#settings').click(); await page.locator('#setting-vim').check();
+    await page.locator('#settings-save').click(); await page.locator('#settings-dialog').waitFor({ state: 'hidden' });
+    assert.equal((await page.evaluate(() => window.desktop.readSettings())).value.vimMode, true);
+    const settingsPath = await application.evaluate(({ app }) => app.getPath('userData'));
+    assert.equal(JSON.parse(await fs.readFile(path.join(settingsPath, 'settings.json'), 'utf8')).vimMode, true);
+    const content = page.locator('#source-editor .cm-content');
+    const vimMode = page.locator('#source-editor .vim-mode-label');
+    assert.equal(await vimMode.innerText(), '--NORMAL--');
+    const vimHeight = await page.locator('#source-editor .cm-panels-bottom').evaluate((element) => element.getBoundingClientRect().height);
+    await content.click(); await page.keyboard.press('Escape'); await page.keyboard.type('ggdd');
+    await expectText('second\nthird\n');
+    await page.keyboard.press('u'); await expectText('first\nsecond\nthird\n');
+    await page.keyboard.type('ggi');
+    assert.equal(await vimMode.innerText(), '--INSERT--');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.imeSetComposition', { text: '日本語', selectionStart: 3, selectionEnd: 3 });
+    await cdp.send('Input.insertText', { text: '日本語' });
+    await page.keyboard.press('Escape'); await expectText('日本語first\nsecond\nthird\n');
+    await page.keyboard.type(':q');
+    const commandInput = page.locator('#source-editor .cm-vim-panel input');
+    assert.equal(await commandInput.inputValue(), 'q');
+    assert.equal(await vimMode.innerText(), '--NORMAL--');
+    const modeBox = await vimMode.boundingBox(); const commandBox = await commandInput.boundingBox();
+    assert.ok(commandBox.y >= modeBox.y + modeBox.height, 'The colon input must be below the visible NORMAL row');
+    const commandHeight = await page.locator('#source-editor .cm-panels-bottom').evaluate((element) => element.getBoundingClientRect().height);
+    await page.screenshot({ path: 'test-results/vim-command-rows.png' });
+    assert.ok(Math.abs(commandHeight - vimHeight) <= 1, `Opening the command line must keep the two-row panel height stable: ${vimHeight} -> ${commandHeight}`);
+    await page.keyboard.press('Escape');
+    await expectText('日本語first\nsecond\nthird\n');
+    await page.keyboard.type(':w'); assert.equal(await commandInput.inputValue(), 'w'); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => !document.querySelector('#dirty-dot').classList.contains('unsaved'));
+    assert.match(await fs.readFile(markdown, 'utf8'), /日本語first/);
+    await page.screenshot({ path: 'test-results/vim-mode.png' });
+    await page.locator('#rich-mode').click(); await idle(); assert.equal(await page.locator('#rich-editor').isVisible(), true);
+    await page.locator('#source-mode').click(); await idle();
+    await page.locator('#settings').click(); await page.locator('#setting-vim').uncheck();
+    await page.locator('#settings-save').click(); await page.locator('#settings-dialog').waitFor({ state: 'hidden' }); await idle();
+    // Vimを解除すると整形表示へ戻る。ソースへ切り替えて通常の入力を確かめる
+    assert.equal(await page.locator('#rich-editor').isVisible(), true);
+    await page.locator('#source-mode').click(); await idle();
+    await content.click(); await page.keyboard.press('Control+Home'); await page.keyboard.type('i');
+    await expectText('i日本語first\nsecond\nthird\n');
+    assert.deepEqual(errors, []);
+    console.log('PASS: optional persisted Vim mode, gg/dd/u/i/Esc, Japanese IME, stable two-row mode/colon display, :w save, rich mode and returning to regular input');
+  } finally {
+    if (originalSettings) {
+      const page = await application.firstWindow(); await page.evaluate((settings) => window.desktop.writeSettings(settings), originalSettings);
+    }
+    await application.close();
+  }
+})().catch((error) => { console.error(error); process.exit(1); });

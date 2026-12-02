@@ -1,0 +1,68 @@
+{
+  "name": "md-editor-prototype",
+  "version": "0.4.8",
+  "private": true,
+  "type": "module",
+  "description": "Markdownとテキストを開いて編集するポータブルエディタの試作",
+  "author": "",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "npm run build && electron .",
+    "build": "tsc --noEmit && vite build",
+    "pack": "npm run build && node scripts/notices.cjs && electron-builder --win dir",
+    "dist": "npm run build && node scripts/notices.cjs && electron-builder --win zip",
+    "test": "node --test tests/*.test.cjs",
+    "test:ui": "node tests/smoke.cjs && node tests/tabs.cjs && node tests/switching.cjs && node tests/japanese-input.cjs && node tests/features.cjs && node tests/history.cjs && node tests/replace-vim.cjs && node tests/vim-input.cjs && node tests/vim-quit.cjs && node tests/last-tab.cjs"
+  },
+  "build": {
+    "appId": "local.mdeditor.prototype",
+    "productName": "MD Editor",
+    "directories": {
+      "output": "release/0.4.8"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "shared/**/*",
+      "package.json"
+    ],
+    "extraFiles": [
+      {
+        "from": "dist/THIRD-PARTY-NOTICES.txt",
+        "to": "THIRD-PARTY-NOTICES.txt"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "artifactName": "MD-Editor-${version}-win-${arch}.${ext}"
+  },
+  "devDependencies": {
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/lang-markdown": "^6.5.2",
+    "@codemirror/search": "^6.7.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.15",
+    "@milkdown/crepe": "^7.23.0",
+    "@milkdown/kit": "^7.23.0",
+    "@replit/codemirror-vim": "^6.4.0",
+    "@types/node": "^26.6.6",
+    "dompurify": "^3.4.17",
+    "electron": "^45.3.1",
+    "electron-builder": "^26.18.0",
+    "playwright": "^1.65.0",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "typescript": "^7.0.2",
+    "unified": "^11.0.5",
+    "vite": "^8.3.8"
+  }
+}

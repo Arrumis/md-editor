@@ -34,6 +34,7 @@ interface Window {
     open(): Promise<Result<DocumentInfo[]>>;
     save(id: string, text: string, saveAs: boolean, automatic?: boolean): Promise<Result<DocumentInfo | null>>;
     readSettings(): Promise<Result<AppSettings>>;
+    copyText(text: string): Promise<Result<null>>;
     writeSettings(settings: AppSettings): Promise<Result<AppSettings>>;
     print(id: string, html: string, mode: 'pdf' | 'printer'): Promise<Result<{ path?: string; printed?: boolean } | null>>;
     chooseSearchFolder(): Promise<Result<string | null>>;

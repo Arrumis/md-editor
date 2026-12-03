@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('desktop', {
   open: () => ipcRenderer.invoke('document:open'),
   save: (id, text, saveAs, automatic = false) => ipcRenderer.invoke('document:save', id, text, saveAs, automatic),
   readSettings: () => ipcRenderer.invoke('settings:read'),
+  copyText: (text) => ipcRenderer.invoke('clipboard:write-text', text),
   writeSettings: (settings) => ipcRenderer.invoke('settings:write', settings),
   print: (id, html, mode) => ipcRenderer.invoke('document:print', id, html, mode),
   chooseSearchFolder: () => ipcRenderer.invoke('search:choose-folder'),

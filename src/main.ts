@@ -1,6 +1,7 @@
 import { EditorTab, unwrap } from './editor-tab';
 import { initializeGuide, toggleGuide } from './guide';
 import { initializeTooltips } from './tooltip';
+import { installKeyLog } from './key-log';
 import { inputPreferences } from './japanese-markdown';
 import { currentSettings, initializeSettings, openSettings } from './settings';
 import { initializeSearch, openSearch, refreshSearch, navigateSearch, stopSearch } from './search';
@@ -9,6 +10,8 @@ import { Vim } from '@replit/codemirror-vim';
 import '@milkdown/crepe/theme/common/style.css';
 import '@milkdown/crepe/theme/classic.css';
 import './style.css';
+
+installKeyLog();
 
 const element = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const tabs: EditorTab[] = [];

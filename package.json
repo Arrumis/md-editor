@@ -1,6 +1,6 @@
 {
   "name": "md-editor-prototype",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "private": true,
   "type": "module",
   "description": "Markdownとテキストを開いて編集するポータブルエディタの試作",
@@ -12,13 +12,13 @@
     "pack": "npm run build && node scripts/notices.cjs && electron-builder --win dir",
     "dist": "npm run build && node scripts/notices.cjs && electron-builder --win zip",
     "test": "node --test tests/*.test.cjs",
-    "test:ui": "node tests/smoke.cjs && node tests/tabs.cjs && node tests/switching.cjs && node tests/japanese-input.cjs && node tests/features.cjs && node tests/history.cjs && node tests/replace-vim.cjs && node tests/vim-input.cjs && node tests/vim-quit.cjs && node tests/last-tab.cjs"
+    "test:ui": "node tests/smoke.cjs && node tests/tabs.cjs && node tests/switching.cjs && node tests/japanese-input.cjs && node tests/features.cjs && node tests/history.cjs && node tests/replace-vim.cjs && node tests/vim-input.cjs && node tests/vim-quit.cjs && node tests/vim-bottom.cjs && node tests/vim-ime.cjs && node tests/last-tab.cjs"
   },
   "build": {
     "appId": "local.mdeditor.prototype",
     "productName": "MD Editor",
     "directories": {
-      "output": "release/0.4.8"
+      "output": "release/0.4.9"
     },
     "files": [
       "dist/**/*",

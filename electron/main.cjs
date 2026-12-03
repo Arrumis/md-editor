@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu, session } = require('electron');
+const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, session } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -116,6 +116,8 @@ app.whenReady().then(async () => {
 
   handle('document:initial', () => [...documents.values()].map(publicDocument));
   handle('settings:read', () => settings);
+  // 不具合調査用のキー入力記録をコピーする（文字列のみ）
+  handle('clipboard:write-text', (text) => { clipboard.writeText(String(text).slice(0, 1_000_000)); return null; });
   handle('document:print', (id, html, mode) => exclusive(() => printDocument(window, getDocument(id), html, mode)));
   handle('settings:write', (value) => exclusive(async () => { settings = await saveSettings(dataRoot, value); return settings; }));
   handle('search:choose-folder', async () => {

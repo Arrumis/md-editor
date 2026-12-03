@@ -10,6 +10,15 @@ import { EditorView, keymap, lineNumbers, highlightActiveLine, drawSelection } f
 import { defaultKeymap, history, historyKeymap, undo, redo } from '@codemirror/commands';
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { isolateHistory } from '@codemirror/commands';
+
+// ソース表示は外側の .workspace がスクロールし、上下のパネル（ルーラー、Vimの --NORMAL-- 表示）は
+// そこに貼り付いて本文に重なる。CodeMirror標準の余白計算はウィンドウ全体を基準にするため
+// 下の状態バーの分だけ不足し、最終行がパネルの下に隠れる。パネルの実際の高さを余白として渡す。
+const stickyPanelMargins = EditorView.scrollMargins.of((view) => {
+  const height = (selector: string) => (view.dom.querySelector<HTMLElement>(selector)?.offsetHeight ?? 0);
+  const top = height(':scope > .cm-panels-top'), bottom = height(':scope > .cm-panels-bottom');
+  return { top: top && top + 4, bottom: bottom && bottom + 4 };
+});
 import { vimInput } from './vim-input';
 import { columnRuler } from './ruler';
 import type { ReplacementChange, ReplacementPlan } from './replace-engine';
@@ -85,7 +94,7 @@ export class EditorTab {
       parent: this.sourceRoot,
       state: EditorState.create({ doc: text, extensions: [
         this.vimConfiguration.of(currentSettings.vimMode ? vimInput() : []),
-        columnRuler(), lineNumbers(), highlightActiveLine(), drawSelection(), history({ minDepth: 1000, newGroupDelay: 250 }), highlightSelectionMatches(),
+        stickyPanelMargins, columnRuler(), lineNumbers(), highlightActiveLine(), drawSelection(), history({ minDepth: 1000, newGroupDelay: 250 }), highlightSelectionMatches(),
         keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap]),
         this.wrapConfiguration.of(currentSettings.wrapMode === 'none' ? [] : EditorView.lineWrapping),
         EditorView.contentAttributes.of({ 'aria-label': this.info.kind === 'text' ? 'テキストエディタ' : 'Markdownソースエディタ' }),

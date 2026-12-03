@@ -94,7 +94,8 @@ input[type='checkbox'] { accent-color: var(--accent); }
 #notice.error { background: var(--danger-soft); color: var(--danger); }
 
 /* 本文 */
-.workspace { overflow: auto; flex: 1; background: var(--paper); min-height: 0; }
+/* 本文内の重なり順（CodeMirrorのパネルはz-index:300）を本文の中に閉じ込め、右上に重ねる検索・置換パネルより上に出さない */
+.workspace { overflow: auto; flex: 1; background: var(--paper); min-height: 0; isolation: isolate; }
 .milkdown {
   --crepe-color-background: var(--paper);
   --crepe-color-on-background: var(--text);
@@ -312,3 +313,7 @@ p.find-status { padding: 0 2px; }
 .guide-image { border: 1px dashed var(--line-strong); padding: 10px; text-align: center; color: var(--text-2); }
 .guide-hint { margin: 5px 0 0; font-size: 11px; line-height: 1.7; color: var(--text-2); }
 @media (max-width: 900px) { .toolbar { gap: 6px; } button { padding-inline: 6px; } }
+
+/* 不具合調査用のキー入力記録（Ctrl+Alt+Shift+K） */
+.key-log-panel { position: fixed; left: 12px; bottom: 34px; z-index: 90; display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #34302a; color: #f6f2ea; border-radius: var(--radius); font-size: 12px; box-shadow: 0 3px 10px #0003; }
+.key-log-panel button { height: 22px; padding: 0 8px; border: 1px solid #6f6a60; border-radius: var(--radius-s); background: #4a453c; color: inherit; font-size: 12px; }

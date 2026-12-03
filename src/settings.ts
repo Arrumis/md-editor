@@ -1,6 +1,6 @@
 export const currentSettings: AppSettings = {
   fullWidthMarkdown: true, vimMode: false, lastTabAction: 'new', autoSaveEnabled: false, autoSaveMinutes: 3,
-  autoSaveBytes: 2048, backupEnabled: true, wrapMode: 'window', wrapColumns: 40, bodyWidth: 'reading',
+  autoSaveBytes: 2048, backupEnabled: true, wrapMode: 'window', wrapColumns: 40,
 };
 
 const navButtons = () => [...document.querySelectorAll<HTMLButtonElement>('.settings-nav button')];
@@ -41,7 +41,6 @@ export function openSettings() {
   field<HTMLInputElement>('setting-backup').checked = currentSettings.backupEnabled;
   field('setting-wrap').value = currentSettings.wrapMode;
   field('setting-columns').value = String(currentSettings.wrapColumns);
-  field('setting-body-width').value = currentSettings.bodyWidth;
   document.getElementById('settings-error')!.textContent = '';
   document.getElementById('settings-pane')!.scrollTop = 0;
   markSection('settings-section-save');
@@ -67,7 +66,6 @@ export function initializeSettings(apply: (settings: AppSettings) => Promise<voi
         backupEnabled: field<HTMLInputElement>('setting-backup').checked,
         wrapMode: field<HTMLSelectElement>('setting-wrap').value as AppSettings['wrapMode'],
         wrapColumns: Number(field('setting-columns').value),
-        bodyWidth: field<HTMLSelectElement>('setting-body-width').value as AppSettings['bodyWidth'],
       });
       dialog.close();
       focusEditor();

@@ -245,7 +245,6 @@ export class EditorTab {
 
   applySettings() {
     this.panel.dataset.wrap = currentSettings.wrapMode;
-    this.panel.dataset.bodyWidth = currentSettings.bodyWidth;
     this.panel.style.setProperty('--wrap-columns', String(currentSettings.wrapColumns));
     this.source?.dispatch({ effects: this.wrapConfiguration.reconfigure(currentSettings.wrapMode === 'none' ? [] : EditorView.lineWrapping) });
     this.source?.dispatch({ effects: this.vimConfiguration.reconfigure(currentSettings.vimMode ? vimInput() : []) });

@@ -47,13 +47,12 @@ test('最後のタブの設定は旧設定で空タブを既定にし、終了�
   assert.throws(() => validateSettings({ lastTabAction: 'invalid' }), /設定値/);
 });
 
-test('本文の幅は旧設定で読みやすい幅を既定にし、ウィンドウいっぱいの選択を保存する', async () => {
+test('廃止した本文の幅の設定が残っていても読み込め、保存時には捨てる', async () => {
   const directory = await fs.mkdtemp(path.resolve('test-results', 'body-width-settings-'));
-  await fs.writeFile(path.join(directory, 'settings.json'), JSON.stringify({ wrapMode: 'window' }));
-  assert.equal((await loadSettings(directory)).bodyWidth, 'reading');
-  await saveSettings(directory, { ...DEFAULT_SETTINGS, bodyWidth: 'full' });
-  assert.equal((await loadSettings(directory)).bodyWidth, 'full');
-  assert.throws(() => validateSettings({ bodyWidth: 'wide' }), /設定値/);
+  await fs.writeFile(path.join(directory, 'settings.json'), JSON.stringify({ wrapMode: 'columns', bodyWidth: 'reading' }));
+  const loaded = await loadSettings(directory);
+  assert.equal(loaded.wrapMode, 'columns');
+  assert.equal('bodyWidth' in loaded, false);
 });
 
 test('変更バイト数は削除と同じ長さの置換も数える', async () => {

@@ -12,7 +12,6 @@ const DEFAULT_SETTINGS = {
   backupEnabled: true,
   wrapMode: 'window',
   wrapColumns: 40,
-  bodyWidth: 'reading',
 };
 
 function validateSettings(value) {
@@ -24,8 +23,7 @@ function validateSettings(value) {
     || !Number.isInteger(result.autoSaveBytes) || result.autoSaveBytes < 0 || result.autoSaveBytes > 10 * 1024 * 1024
     || !Number.isInteger(result.wrapColumns) || result.wrapColumns < 10 || result.wrapColumns > 500
     || !['window', 'columns', 'none'].includes(result.wrapMode)
-    || !['new', 'exit'].includes(result.lastTabAction)
-    || !['reading', 'full'].includes(result.bodyWidth)) throw new Error('設定値の範囲を確認してください。');
+    || !['new', 'exit'].includes(result.lastTabAction)) throw new Error('設定値の範囲を確認してください。');
   if (result.autoSaveEnabled && result.autoSaveMinutes === 0 && result.autoSaveBytes === 0) throw new Error('自動保存の時間または変更バイト数を指定してください。');
   return Object.fromEntries(Object.keys(DEFAULT_SETTINGS).map((key) => [key, result[key]]));
 }

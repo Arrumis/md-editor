@@ -20,7 +20,6 @@ interface AppSettings {
   backupEnabled: boolean;
   wrapMode: 'window' | 'columns' | 'none';
   wrapColumns: number;
-  bodyWidth: 'reading' | 'full';
 }
 
 interface SearchResult {

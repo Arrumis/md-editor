@@ -28,7 +28,7 @@ const path = require('node:path');
       for (const top of Menu.getApplicationMenu().items) { const item = top.submenu?.items.find((item) => item.label === label); if (item) { item.click(); return; } }
       throw new Error(label);
     }, label);
-    const settings = async ({ auto = false, minutes = 3, bytes = 2048, wrap = 'window', columns = 40, body = 'reading' } = {}) => {
+    const settings = async ({ auto = false, minutes = 3, bytes = 2048, wrap = 'window', columns = 40 } = {}) => {
       await page.locator('#settings').click();
       await page.locator('#setting-autosave').setChecked(auto);
       await page.locator('#setting-minutes').fill(String(minutes));
@@ -36,7 +36,6 @@ const path = require('node:path');
       await page.locator('#setting-backup').check();
       await page.locator('#setting-wrap').selectOption(wrap);
       await page.locator('#setting-columns').fill(String(columns));
-      await page.locator('#setting-body-width').selectOption(body);
       await page.locator('#settings-save').click();
       await page.locator('#settings-dialog').waitFor({ state: 'hidden' });
     };
@@ -95,22 +94,38 @@ const path = require('node:path');
     console.log('PASS: actual PDF export and printer-dialog entry point');
 
     await page.locator('#tabs').getByTitle(textFile, { exact: true }).click(); await idle();
-    await page.locator('#source-editor .cm-content').fill('長い日本語の文章'.repeat(100));
+    // 1行目に収まる文字数を数える（折り返し位置の確認）
+    const firstLineChars = (selector) => page.locator(selector).first().evaluate((element) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT); const range = document.createRange();
+      let first; let count = 0;
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        for (let index = 0; index < node.length; index++, count++) {
+          range.setStart(node, index); range.setEnd(node, index + 1);
+          const top = range.getBoundingClientRect().top;
+          if (first === undefined) first = top; else if (Math.abs(top - first) > 3) return count;
+        }
+      }
+      return count;
+    });
+    await page.locator('#source-editor .cm-content').fill('長い日本語の文章、ひらがなとカタカナ。'.repeat(30));
     await settings({ wrap: 'columns', columns: 20 });
-    const columnWidth = await page.locator('#source-editor .cm-content').evaluate((element) => element.getBoundingClientRect().width);
-    assert.ok(columnWidth > 200 && columnWidth < 400);
+    assert.equal(await firstLineChars('#source-editor .cm-line'), 20);
     await settings({ wrap: 'none' });
     assert.ok(await page.locator('#source-editor .cm-scroller').evaluate((element) => element.scrollWidth > element.clientWidth));
     await settings({ wrap: 'window' });
     assert.ok(await page.locator('#source-editor .cm-content').evaluate((element) => element.getBoundingClientRect().width > 700));
     await page.locator('.tab-name', { hasText: /^無題\.md$/ }).click(); await idle();
     await page.locator('#rich-mode').click(); await idle();
+    // 整形表示：ウィンドウ幅ならウィンドウいっぱい、指定文字数ならかなや句読点を含めて指定字数で折り返す
+    await page.locator('#rich-editor .ProseMirror > p').last().click();
+    await page.keyboard.insertText('長い日本語の文章、ひらがなとカタカナ。'.repeat(30));
     const richWidth = () => page.locator('#rich-editor .ProseMirror').evaluate((element) => element.getBoundingClientRect().width);
-    assert.ok(await richWidth() < 800);
-    await settings({ body: 'full' });
-    assert.ok(await richWidth() > 1000);
+    const windowWidth = await page.evaluate(() => document.querySelector('.workspace').clientWidth);
+    assert.ok(await richWidth() > windowWidth - 40, `rich width ${await richWidth()} / ${windowWidth}`);
+    await settings({ wrap: 'columns', columns: 30 });
+    assert.equal(await firstLineChars('#rich-editor .ProseMirror p:has-text("長い日本語")'), 30);
     await settings();
-    assert.ok(await richWidth() < 800);
+    assert.ok(await richWidth() > windowWidth - 40);
     // ツールバーの折り返しボタンは1回で設定を切り替え、整形表示のまま保つ
     const panelWrap = () => page.locator('.editor-panel:not([hidden])').getAttribute('data-wrap');
     await page.locator('#wrap-none').click(); await idle();
@@ -162,7 +177,7 @@ const path = require('node:path');
     await page.waitForFunction(() => !document.querySelector('#dirty-dot').classList.contains('unsaved'));
     assert.equal(await fs.readFile(textFile, 'utf8'), '別タブの犬\n');
     assert.equal(await fs.readFile(textFile + '.bak', 'utf8'), '別タブの猫\n');
-    console.log('PASS: window/column/no-wrap and body-width settings, toolbar wrap/Vim toggles, Vim console colors, source ruler and changed-byte autosave with backup');
+    console.log('PASS: window-width/exact-column/no-wrap in source and rich views, toolbar wrap/Vim toggles, Vim console colors, source ruler and changed-byte autosave with backup');
 
     // Typing while an automatic save is in flight must remain editable and dirty.
     await application.evaluate((_electron, target) => {

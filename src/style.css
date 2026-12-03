@@ -30,7 +30,6 @@
   --font-ui: 'Yu Gothic UI', 'Meiryo', sans-serif;
   --font-mono: Consolas, 'Meiryo', monospace;
   /* 整形表示の本文幅（全角換算の目安） */
-  --reading-width: 44em;
   font-family: var(--font-ui); color: var(--text); background: var(--chrome); font-synthesis: none;
 }
 * { box-sizing: border-box; }
@@ -119,7 +118,7 @@ input[type='checkbox'] { accent-color: var(--accent); }
   --crepe-font-code: var(--font-mono);
   background: transparent;
 }
-.milkdown .ProseMirror { max-width: calc(var(--reading-width) + 80px); margin: 0 auto; padding: 40px 40px 120px; min-height: 500px; font-size: 15px; line-height: 1.9; color: var(--text); }
+.milkdown .ProseMirror { margin: 0 auto; padding: 40px 40px 120px; min-height: 500px; font-size: 15px; line-height: 1.9; color: var(--text); }
 .milkdown .ProseMirror h1 { font-size: 28px; line-height: 1.5; font-weight: 650; letter-spacing: -.3px; margin: 0 0 20px; }
 .milkdown .ProseMirror h2 { font-size: 20px; font-weight: 650; margin-top: 32px; padding-bottom: 4px; border-bottom: 1px solid var(--line-soft); }
 .milkdown .ProseMirror h3 { font-size: 17px; font-weight: 650; }
@@ -190,11 +189,12 @@ footer > div { display: flex; align-items: center; gap: 18px; flex-shrink: 0; }
 
 /* 折り返し設定 */
 .editor-panel { min-height: 500px; }
-.editor-panel[data-wrap='window'][data-body-width='full'] .ProseMirror { max-width: none; }
-.editor-panel[data-wrap='columns'] .ProseMirror { width: calc(var(--wrap-columns) * 1ic + 80px); max-width: none; }
+/* ウィンドウ幅：本文はウィンドウの幅いっぱいを使う（文字数の上限は設けない） */
+/* 指定文字数：Yu Gothic UIはかな・句読点が全角より狭く字数がずれるため、全角文字がすべて1icになるMeiryoにする。80pxは左右の余白 */
+.editor-panel[data-wrap='columns'] .ProseMirror { width: calc(var(--wrap-columns) * 1ic + 80px); max-width: none; font-family: 'Meiryo', var(--font-ui); }
 .editor-panel[data-wrap='none'] .ProseMirror { width: max-content; min-width: 100%; max-width: none; margin: 0; white-space: pre; overflow-wrap: normal; word-break: normal; }
 .editor-panel[data-wrap='none'] .ProseMirror p { white-space: pre; }
-.editor-panel[data-wrap='columns'] .cm-content { flex: none; width: calc(var(--wrap-columns) * 1ic); min-width: 0; }
+.editor-panel[data-wrap='columns'] .cm-content { flex: none; width: calc(var(--wrap-columns) * 1ic + 8px); min-width: 0; } /* 8pxは.cm-lineの左右の余白 */
 .editor-panel[data-wrap='columns'] .cm-line { width: 100%; }
 .editor-panel[data-wrap='none'] .cm-content { white-space: pre; overflow-wrap: normal; }
 

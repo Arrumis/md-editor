@@ -1,10 +1,14 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('desktop', {
   initial: () => ipcRenderer.invoke('document:initial'),
   open: () => ipcRenderer.invoke('document:open'),
+  nextLaunch: () => ipcRenderer.invoke('document:next-launch'),
+  listenLaunches: () => ipcRenderer.send('launch:ready'),
+  drop: (files) => ipcRenderer.invoke('document:drop', files.map(file => webUtils.getPathForFile(file))),
   save: (id, text, saveAs, automatic = false) => ipcRenderer.invoke('document:save', id, text, saveAs, automatic),
   readSettings: () => ipcRenderer.invoke('settings:read'),
+  openWith: (action) => ipcRenderer.invoke('settings:open-with', action),
   copyText: (text) => ipcRenderer.invoke('clipboard:write-text', text),
   writeSettings: (settings) => ipcRenderer.invoke('settings:write', settings),
   print: (id, html, mode) => ipcRenderer.invoke('document:print', id, html, mode),

@@ -1,0 +1,32 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const { execFileSync } = require('node:child_process');
+const { openWith } = require('../electron/open-with.cjs');
+
+test('Open With registration uses isolated keys and protects existing values', { skip: process.platform !== 'win32' }, async (t) => {
+  const id = randomUUID();
+  const root = 'HKCU\\Software\\MDEditorTest-' + id;
+  const reg = (...args) => execFileSync('reg.exe', args, { windowsHide: true }).toString();
+  const exe = "C:\\日本語 & A's\\MD Editor.exe";
+  const other = 'D:\\MD Editor.exe';
+  const run = (action, file = exe) => openWith(action, file, id);
+  reg('add', root + '\\.md', '/ve', '/d', 'Existing.Default');
+  t.after(() => reg('delete', root, '/f'));
+  reg('add', root + '\\.md\\OpenWithProgids', '/v', 'Other.App', '/d', '');
+  assert.deepEqual(await run('status'), { registered: false, path: '' });
+  assert.deepEqual(await run('register'), { registered: true, path: exe });
+  const caps = root + '\\Local.MDEditor.Portable.Document\\Capabilities';
+  assert.match(reg('query', root + '\\RegisteredApplications', '/v', 'MD Editor'), /Local\.MDEditor\.Portable\.Document\\Capabilities/);
+  const types = reg('query', caps + '\\FileAssociations');
+  for (const ext of ['.md', '.markdown']) assert.ok(types.includes(ext + ' '));
+  assert.doesNotMatch(types, /\.txt/);
+  assert.deepEqual(await run('status', other), { registered: false, path: exe });
+  assert.deepEqual(await run('register', other), { registered: true, path: other });
+  await assert.rejects(run('remove'));
+  assert.deepEqual(await run('remove', other), { registered: false, path: '' });
+  const remaining = reg('query', root, '/s');
+  assert.match(remaining, /Existing.Default/);
+  assert.match(remaining, /Other.App/);
+  assert.doesNotMatch(remaining, /Local.MDEditor/);
+});

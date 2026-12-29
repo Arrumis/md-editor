@@ -317,3 +317,7 @@ p.find-status { padding: 0 2px; }
 /* 不具合調査用のキー入力記録（Ctrl+Alt+Shift+K） */
 .key-log-panel { position: fixed; left: 12px; bottom: 34px; z-index: 90; display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #34302a; color: #f6f2ea; border-radius: var(--radius); font-size: 12px; box-shadow: 0 3px 10px #0003; }
 .key-log-panel button { height: 22px; padding: 0 8px; border: 1px solid #6f6a60; border-radius: var(--radius-s); background: #4a453c; color: inherit; font-size: 12px; }
+#open-with-status { margin: 8px 0; font-size: 12px; color: var(--text); }
+#settings-section-windows button { border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 5px 12px; }
+#settings-section-windows button:enabled:hover { background: var(--accent-soft); }
+#open-with-register:enabled { background: var(--accent); color: white; }

@@ -180,7 +180,7 @@ function setBusy(value: boolean, lockEditing = true) {
   updateStatus();
 }
 
-async function command(action: string, target = active) {
+async function command(action: string, target = active, dropped?: File[]) {
   if (busy) return;
   setBusy(true, action !== 'autosave');
   try {
@@ -194,8 +194,16 @@ async function command(action: string, target = active) {
     else if (action === 'next-tab' || action === 'previous-tab') {
       const direction = action === 'next-tab' ? 1 : -1;
       await activate(tabs[(tabs.indexOf(active) + direction + tabs.length) % tabs.length]);
+    } else if (action === 'external-open') {
+      for (;;) {
+        const result = await window.desktop.nextLaunch();
+        if (!result.ok) { active.notify(result.error, true); continue; }
+        const opened = result.value;
+        if (!opened) break;
+        for (const info of opened) await activate(addTab(info));
+      }
     } else if (action === 'open') {
-      const opened = unwrap(await window.desktop.open());
+      const opened = unwrap(await (dropped ? window.desktop.drop(dropped) : window.desktop.open()));
       const selected = opened.map(addTab);
       if (selected.length) await activate(selected[selected.length - 1]);
     } else if (action === 'new-markdown' || action === 'new-text') {
@@ -215,7 +223,10 @@ async function command(action: string, target = active) {
     else if (action === 'vim-toggle') await applySettings({ ...currentSettings, vimMode: !currentSettings.vimMode });
     else if (action === 'wrap-window' || action === 'wrap-columns' || action === 'wrap-none') await applySettings({ ...currentSettings, wrapMode: action.slice(5) as AppSettings['wrapMode'] });
     else if (action === 'japanese-input') await applySettings({ ...currentSettings, fullWidthMarkdown: !inputPreferences.fullWidthMarkdown });
-    else if (action === 'settings') openSettings();
+    else if (action === 'settings') {
+      currentSettings.allowMultiple = unwrap(await window.desktop.readSettings()).allowMultiple;
+      openSettings();
+    }
     else if (action === 'print' || action === 'pdf') await active.print(action === 'pdf' ? 'pdf' : 'printer');
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -223,7 +234,7 @@ async function command(action: string, target = active) {
     if (action === 'autosave') { target.autoSaveBlocked = true; autoSaveError = `${target.info.name} の自動保存に失敗`; }
   } finally {
     setBusy(false);
-    if (focusEditorActions.has(action)) active?.focus();
+    if (focusEditorActions.has(action) || action === 'external-open') active?.focus();
   }
 }
 
@@ -245,6 +256,18 @@ element('tabs').addEventListener('keydown', (event) => {
   const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
   void command('activate', tabs[next]).then(() => element('tabs').querySelector<HTMLElement>('[aria-selected=true]')?.focus());
 });
+// Capture before either editor can insert a file into the current document.
+for (const type of ['dragenter', 'dragover', 'drop'] as const) {
+  window.addEventListener(type, (event) => {
+    const transfer = event.dataTransfer;
+    if (!transfer?.types.includes('Files')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const allowed = !busy && !active?.isComposing && !document.querySelector('dialog[open]');
+    transfer.dropEffect = allowed ? 'copy' : 'none';
+    if (allowed && type === 'drop') void command('open', active, Array.from(transfer.files));
+  }, true);
+}
 document.addEventListener('dragover', (event) => event.preventDefault());
 document.addEventListener('drop', (event) => event.preventDefault());
 
@@ -295,7 +318,20 @@ async function start() {
     inputPreferences.fullWidthMarkdown = currentSettings.fullWidthMarkdown;
     const opened = unwrap(await window.desktop.initial()).map(addTab);
     await activate(opened[0]);
-    window.desktop.onCommand((action) => void command(action));
+    let pending = false;
+    const receive = () => {
+      if (busy || active?.isComposing || document.querySelector('dialog[open]')) {
+        setTimeout(receive, 120);
+        return;
+      }
+      pending = false;
+      void command('external-open');
+    };
+    window.desktop.onCommand((action) => {
+      if (action !== 'external-open') return void command(action);
+      if (!pending) { pending = true; receive(); }
+    });
+    window.desktop.listenLaunches();
     document.body.dataset.ready = 'true';
     setInterval(() => void autoSave(), 1000);
   } catch (error) {

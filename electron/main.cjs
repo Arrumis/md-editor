@@ -70,8 +70,36 @@ async function exclusive(callback) {
   finally { operationInProgress = false; }
 }
 
-app.whenReady().then(async () => {
+const fileArguments = process.argv.slice(app.isPackaged ? 1 : 2)
+  .filter(arg => !arg.startsWith('-')).map(arg => path.resolve(arg));
+const launches = [];
+let listening = false;
+function deliverLaunches() {
+  if (!listening || !launches.length || window.isDestroyed()) return;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+  window.webContents.send('editor:command', 'external-open');
+}
+app.on('second-instance', (_event, _argv, _cwd, data) => {
+  if (!Array.isArray(data?.files) || !data.files.every(p => typeof p === 'string' && path.isAbsolute(p))) return;
+  for (const file of data.files) launches.push([file]);
+  if (!data.files.length) launches.push([]);
+  deliverLaunches();
+});
+
+async function start() {
   let settings = await loadSettings(dataRoot);
+  const primary = app.requestSingleInstanceLock(settings.allowMultiple ? {} : { files: fileArguments });
+  if (!primary && !settings.allowMultiple) return app.quit();
+  if (!primary) {
+    // If the first window exits, another open window can receive future launches.
+    const check = setInterval(() => {
+      if (app.requestSingleInstanceLock({})) clearInterval(check);
+    }, 2000);
+    check.unref();
+  }
+  await app.whenReady();
   const rendererPath = path.join(appRoot, 'dist', 'index.html');
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
@@ -115,11 +143,31 @@ app.whenReady().then(async () => {
   ]));
 
   handle('document:initial', () => [...documents.values()].map(publicDocument));
-  handle('settings:read', () => settings);
+  handle('settings:read', async () => {
+    settings.allowMultiple = (await loadSettings(dataRoot)).allowMultiple;
+    return settings;
+  });
+  handle('settings:open-with', async (action) => {
+    if (!app.isPackaged || process.platform !== 'win32') throw new Error('Windows用の配布版で利用できます。');
+    if (action === 'defaults') {
+      const state = await require('./open-with.cjs').openWith('register', process.execPath);
+      if (!state.registered) throw new Error('MD Editor を登録できませんでした。');
+      const { shell } = require('electron');
+      try { await shell.openExternal('ms-settings:defaultapps?registeredAppUser=MD%20Editor'); }
+      catch { await shell.openExternal('ms-settings:defaultapps'); }
+      return state;
+    }
+    if (!['status', 'register', 'remove'].includes(action)) throw new Error('登録操作が不正です。');
+    return require('./open-with.cjs').openWith(action, process.execPath);
+  });
   // 不具合調査用のキー入力記録をコピーする（文字列のみ）
   handle('clipboard:write-text', (text) => { clipboard.writeText(String(text).slice(0, 1_000_000)); return null; });
   handle('document:print', (id, html, mode) => exclusive(() => printDocument(window, getDocument(id), html, mode)));
-  handle('settings:write', (value) => exclusive(async () => { settings = await saveSettings(dataRoot, value); return settings; }));
+  handle('settings:write', (value) => exclusive(async () => {
+    if (value.allowMultiple === settings.allowMultiple) value.allowMultiple = (await loadSettings(dataRoot)).allowMultiple;
+    settings = await saveSettings(dataRoot, value);
+    return settings;
+  }));
   handle('search:choose-folder', async () => {
     const result = await dialog.showOpenDialog(window, { properties: ['openDirectory'] });
     if (result.canceled) return null;
@@ -152,12 +200,32 @@ app.whenReady().then(async () => {
     if (!searchableFiles.has(filePath)) throw new Error('検索結果からファイルを選択してください。');
     return publicDocument(registerDocument(await readDocument(filePath)));
   }));
+  async function openSelection(paths) {
+    // Read the whole selection before changing the open-document registry.
+    const selected = await Promise.all(paths.map((filePath) => readDocument(filePath)));
+    return selected.map((document) => publicDocument(registerDocument(document)));
+  }
+  ipcMain.on('launch:ready', event => {
+    if (event.sender !== window.webContents) return;
+    listening = true;
+    deliverLaunches();
+  });
+  handle('document:next-launch', async () => {
+    const paths = launches.shift();
+    if (!paths) return null;
+    const existing = paths.length && findDocument(paths[0]);
+    return existing ? [publicDocument(existing)] : openSelection(paths);
+  });
+  handle('document:drop', (paths) => exclusive(async () => {
+    if (!Array.isArray(paths) || !paths.length || !paths.every(p => typeof p === 'string' && path.isAbsolute(p) && /\.(md|markdown|txt)$/i.test(p))) {
+      throw new Error('Markdown（.md、.markdown）またはテキスト（.txt）ファイルだけをドロップしてください。');
+    }
+    return openSelection(paths);
+  }));
   handle('document:open', () => exclusive(async () => {
     const result = await dialog.showOpenDialog(window, { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Markdownとテキスト', extensions: ['md', 'markdown', 'txt'] }, { name: 'すべてのファイル', extensions: ['*'] }] });
     if (result.canceled) return [];
-    // Read the whole selection before changing the open-document registry.
-    const selected = await Promise.all(result.filePaths.map((filePath) => readDocument(filePath)));
-    return selected.map((document) => publicDocument(registerDocument(document)));
+    return openSelection(result.filePaths);
   }));
   handle('document:new', (kind) => exclusive(async () => {
     if (!['markdown', 'text'].includes(kind)) throw new Error('文書の種類が不正です。');
@@ -205,7 +273,6 @@ app.whenReady().then(async () => {
     return `data:${mime};base64,${(await fs.readFile(imagePath)).toString('base64')}`;
   });
 
-  const fileArguments = process.argv.slice(app.isPackaged ? 1 : 2).filter((argument) => !argument.startsWith('-'));
   let startupError;
   for (const fileArgument of fileArguments) {
     try { registerDocument(await readDocument(fileArgument)); }
@@ -215,6 +282,7 @@ app.whenReady().then(async () => {
   await window.loadURL(pathToFileURL(rendererPath).href);
   window.show();
   if (startupError) dialog.showErrorBox('ファイルを開けません', startupError);
-}).catch((error) => { dialog.showErrorBox('起動できません', error.message); app.quit(); });
+}
+start().catch((error) => { dialog.showErrorBox('起動できません', error.message); app.quit(); });
 
 app.on('window-all-closed', () => { folderSearch?.cancel(); app.quit(); });

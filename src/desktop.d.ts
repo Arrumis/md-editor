@@ -14,6 +14,7 @@ interface AppSettings {
   fullWidthMarkdown: boolean;
   vimMode: boolean;
   lastTabAction: 'new' | 'exit';
+  allowMultiple: boolean;
   autoSaveEnabled: boolean;
   autoSaveMinutes: number;
   autoSaveBytes: number;
@@ -31,8 +32,12 @@ interface Window {
   desktop: {
     initial(): Promise<Result<DocumentInfo[]>>;
     open(): Promise<Result<DocumentInfo[]>>;
+    nextLaunch(): Promise<Result<DocumentInfo[] | null>>;
+    listenLaunches(): void;
+    drop(files: File[]): Promise<Result<DocumentInfo[]>>;
     save(id: string, text: string, saveAs: boolean, automatic?: boolean): Promise<Result<DocumentInfo | null>>;
     readSettings(): Promise<Result<AppSettings>>;
+    openWith(action: 'status' | 'register' | 'remove' | 'defaults'): Promise<Result<{ registered: boolean; path: string }>>;
     copyText(text: string): Promise<Result<null>>;
     writeSettings(settings: AppSettings): Promise<Result<AppSettings>>;
     print(id: string, html: string, mode: 'pdf' | 'printer'): Promise<Result<{ path?: string; printed?: boolean } | null>>;

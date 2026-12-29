@@ -108,6 +108,7 @@
               <button type="button" data-section="settings-section-save" aria-current="true">保存</button>
               <button type="button" data-section="settings-section-view">表示</button>
               <button type="button" data-section="settings-section-input">操作</button>
+              <button type="button" data-section="settings-section-windows">Windows</button>
             </nav>
             <div id="settings-pane" class="settings-pane">
               <section id="settings-section-save" class="settings-section" aria-labelledby="settings-heading-save">
@@ -140,6 +141,11 @@
               <section id="settings-section-input" class="settings-section" aria-labelledby="settings-heading-input">
                 <h3 id="settings-heading-input">操作</h3>
                 <div class="setting-group">
+                  <h4>ファイルをダブルクリックしたとき</h4>
+                  <label class="setting-check"><input id="setting-multiple" type="checkbox">多重起動を許可する</label>
+                  <p>オンなら新しいウィンドウ、オフなら起動中のウィンドウのタブで開きます。設定を保存した後の起動から適用します。</p>
+                </div>
+                <div class="setting-group">
                   <h4>入力モード</h4>
                   <label class="setting-check"><input id="setting-vim" type="checkbox">Vim風のキー操作を使う（ソース表示・txt）</label>
                   <p>i で入力、Esc で通常モード。h・j・k・l、dd、u、v などが使えます。:w で保存、:q で閉じる（未保存なら閉じない）、:q! で破棄して閉じる、:wq で保存して閉じる。整形表示では通常の操作になります。</p>
@@ -148,6 +154,23 @@
                   <h4>最後のタブを閉じたとき</h4>
                   <label>動作 <select id="setting-last-tab"><option value="new">空のMarkdownタブを開く</option><option value="exit">アプリを終了する</option></select></label>
                   <p>タブの×、Ctrl+W、:q、:q!、:wq に共通です。未保存の変更があるときの確認はそのまま働きます。</p>
+                </div>
+              </section>
+              <section id="settings-section-windows" class="settings-section" aria-labelledby="settings-heading-windows">
+                <h3 id="settings-heading-windows">Windows</h3>
+                <div class="setting-group">
+                  <h4>Markdown の既定のアプリ</h4>
+                  <button type="button" id="markdown-defaults" disabled>Windows で既定のアプリを設定…</button>
+                  <p>この版を「プログラムから開く」に登録し、Windows の設定を開きます。.md と .markdown を順に選び、各項目で「MD Editor」を指定してください。.txt の既定は変更しません。</p>
+                  <p>一覧が開いた場合は「MD Editor」を検索してください。</p>
+                </div>
+                <div class="setting-group">
+                  <h4>右クリックの「プログラムから開く」</h4>
+                  <p>.md、.markdown、.txt の候補に MD Editor を追加します。現在のユーザーだけが対象で、既定のアプリは変わりません。</p>
+                  <p id="open-with-status" role="status" style="overflow-wrap:anywhere"></p>
+                  <button type="button" id="open-with-register" disabled>登録する</button>
+                  <button type="button" id="open-with-remove" disabled>登録を解除する</button>
+                  <p>ボタンを押すとすぐに反映されます。フォルダを移動したときは、移動先で再登録してください。</p>
                 </div>
               </section>
             </div>

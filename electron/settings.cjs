@@ -5,6 +5,7 @@ const { randomUUID } = require('node:crypto');
 const DEFAULT_SETTINGS = {
   fullWidthMarkdown: true,
   vimMode: false,
+  allowMultiple: false,
   lastTabAction: 'new',
   autoSaveEnabled: false,
   autoSaveMinutes: 3,
@@ -16,7 +17,7 @@ const DEFAULT_SETTINGS = {
 
 function validateSettings(value) {
   const result = { ...DEFAULT_SETTINGS, ...value };
-  for (const key of ['fullWidthMarkdown', 'vimMode', 'autoSaveEnabled', 'backupEnabled']) {
+  for (const key of ['fullWidthMarkdown', 'vimMode', 'allowMultiple', 'autoSaveEnabled', 'backupEnabled']) {
     if (typeof result[key] !== 'boolean') throw new Error('設定値が不正です。');
   }
   if (!Number.isFinite(result.autoSaveMinutes) || result.autoSaveMinutes < 0 || result.autoSaveMinutes > 1440

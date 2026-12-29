@@ -1,4 +1,5 @@
 export const currentSettings: AppSettings = {
+  allowMultiple: false,
   fullWidthMarkdown: true, vimMode: false, lastTabAction: 'new', autoSaveEnabled: false, autoSaveMinutes: 3,
   autoSaveBytes: 2048, backupEnabled: true, wrapMode: 'window', wrapColumns: 40,
 };
@@ -32,9 +33,37 @@ function initializeNavigation() {
 
 const field = <T extends HTMLInputElement | HTMLSelectElement>(id: string) => document.getElementById(id) as T;
 
+let checkingRegistration = false;
+async function updateRegistration(action: 'status' | 'register' | 'remove' | 'defaults') {
+  if (checkingRegistration) return;
+  checkingRegistration = true;
+  const status = document.getElementById('open-with-status')!;
+  const register = document.querySelector<HTMLButtonElement>('#open-with-register')!;
+  const remove = document.querySelector<HTMLButtonElement>('#open-with-remove')!;
+  const defaults = document.querySelector<HTMLButtonElement>('#markdown-defaults')!;
+  defaults.disabled = true;
+  register.disabled = remove.disabled = true;
+  status.textContent = action === 'status' ? '登録状況を確認中…' : '登録情報を更新中…';
+  try {
+    const result = await window.desktop.openWith(action);
+    if (!result.ok) throw new Error(result.error);
+    const { registered, path } = result.value;
+    status.textContent = registered ? '登録済み　' + path : path ? '現在の登録先　' + path :
+      action === 'remove' ? '登録を解除しました。' : '未登録';
+    register.textContent = path && !registered ? 'このアプリで再登録する' : '登録する';
+    register.disabled = registered;
+    remove.disabled = !registered;
+    defaults.disabled = false;
+  } catch (error) {
+    status.textContent = error instanceof Error ? error.message : String(error);
+  } finally { checkingRegistration = false; }
+}
+
 export function openSettings() {
+  void updateRegistration('status');
   field<HTMLInputElement>('setting-vim').checked = currentSettings.vimMode;
   field('setting-last-tab').value = currentSettings.lastTabAction;
+  field<HTMLInputElement>('setting-multiple').checked = currentSettings.allowMultiple;
   field<HTMLInputElement>('setting-autosave').checked = currentSettings.autoSaveEnabled;
   field('setting-minutes').value = String(currentSettings.autoSaveMinutes);
   field('setting-bytes').value = String(currentSettings.autoSaveBytes);
@@ -50,6 +79,9 @@ export function openSettings() {
 export function initializeSettings(apply: (settings: AppSettings) => Promise<void>, focusEditor: () => void) {
   const dialog = document.getElementById('settings-dialog') as HTMLDialogElement;
   initializeNavigation();
+  document.getElementById('markdown-defaults')!.addEventListener('click', () => void updateRegistration('defaults'));
+  document.getElementById('open-with-register')!.addEventListener('click', () => void updateRegistration('register'));
+  document.getElementById('open-with-remove')!.addEventListener('click', () => void updateRegistration('remove'));
   document.getElementById('settings-cancel')!.addEventListener('click', () => dialog.close());
   document.getElementById('settings-form')!.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -58,6 +90,7 @@ export function initializeSettings(apply: (settings: AppSettings) => Promise<voi
     try {
       await apply({
         ...currentSettings,
+        allowMultiple: field<HTMLInputElement>('setting-multiple').checked,
         vimMode: field<HTMLInputElement>('setting-vim').checked,
         lastTabAction: field<HTMLSelectElement>('setting-last-tab').value as AppSettings['lastTabAction'],
         autoSaveEnabled: field<HTMLInputElement>('setting-autosave').checked,
